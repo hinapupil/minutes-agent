@@ -9,7 +9,7 @@ from minutes_agent.config import Settings
 class GcsStorage:
     def __init__(self, settings: Settings) -> None:
         settings.require("gcs_bucket_name")
-        from google.cloud import storage
+        from google.cloud import storage  # type: ignore[attr-defined,unused-ignore]
 
         self._settings = settings
         self._client = storage.Client(project=settings.google_cloud_project)
