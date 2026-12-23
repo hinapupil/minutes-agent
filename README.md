@@ -74,6 +74,7 @@ GitHub Actions（`.github/workflows/deploy.yml`）は手動実行（`workflow_di
 実行するとイメージのビルド → Artifact Registry push → Cloud Run ×2 デプロイ → GCE Bot 再起動まで行う。
 GCP プロジェクトを 2026-08-10 に削除したため、main への push では起動しない。
 認証は Workload Identity Federation（キーレス）。
+Cloud Run のイメージは deploy.yml が管理し、Terraform は作成後の変更を無視する。
 
 インフラの初期構築は Terraform:
 
