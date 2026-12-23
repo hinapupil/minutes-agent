@@ -8,6 +8,13 @@ from typing import Any, cast
 from minutes_agent.config import Settings
 
 
+class AgentApiError(RuntimeError):
+    def __init__(self, status: int, body: bytes) -> None:
+        super().__init__(f"Agent API returned HTTP {status}: {body!r}")
+        self.status = status
+        self.body = body
+
+
 class AgentApiClient:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -21,7 +28,7 @@ class AgentApiClient:
             with urllib.request.urlopen(request, timeout=60) as response:
                 data = response.read()
         except urllib.error.HTTPError as exc:
-            raise RuntimeError(f"Agent API returned HTTP {exc.code}: {exc.read()!r}") from exc
+            raise AgentApiError(exc.code, exc.read()) from exc
         if not data:
             return {}
         return cast(dict[str, Any], json.loads(data.decode("utf-8")))

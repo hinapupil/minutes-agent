@@ -74,6 +74,15 @@ class FirestoreRepository:
     def list_pending_actions(self, limit: int = 100) -> list[ActionItem]:
         return self.list_actions(statuses=["open", "in_progress"], limit=limit)
 
+    def find_actions_by_id_prefix(self, prefix: str, limit: int) -> list[ActionItem]:
+        query = (
+            self._client.collection("action_items")
+            .where("action_id", ">=", prefix)
+            .where("action_id", "<", f"{prefix}\uf8ff")
+            .limit(limit)
+        )
+        return [ActionItem.model_validate(snapshot.to_dict()) for snapshot in query.stream()]
+
     def complete_action(self, action_id: str) -> ActionItem | None:
         reference = self._client.collection("action_items").document(action_id)
         snapshot = reference.get()

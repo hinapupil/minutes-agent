@@ -22,6 +22,13 @@ class MeetingStatus(StrEnum):
 
 ActionStatus = Literal["open", "in_progress", "completed"]
 
+ACTION_ID_DISPLAY_LENGTH = 6
+ACTION_ID_MIN_PREFIX_LENGTH = 4
+
+
+def short_action_id(action_id: str) -> str:
+    return action_id[:ACTION_ID_DISPLAY_LENGTH]
+
 
 class Participant(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -132,6 +139,13 @@ class ActionItem(BaseModel):
         if not stripped:
             raise ValueError("action title must not be empty")
         return stripped
+
+
+class AmbiguousActionIdError(Exception):
+    def __init__(self, candidates: list[ActionItem], *, has_more: bool) -> None:
+        super().__init__("action id prefix is ambiguous")
+        self.candidates = candidates
+        self.has_more = has_more
 
 
 class GenerateMinutesRequest(BaseModel):

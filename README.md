@@ -22,7 +22,7 @@ Bot が自ら voice channel に参加して録音し、文字起こし → 議�
 | `/minutes <file>` | 音声ファイル / zip から議事録生成（手動フォールバック） |
 | `/ask <question>` | 過去の議事録に関する質問 |
 | `/actions` | 未完了アクションアイテム一覧 |
-| `/action-done <id>` | アクションアイテムを完了 |
+| `/action-done <id>` | アクションアイテムを完了（ID は一意に絞れる先頭 4 桁以上で指定可） |
 | `/setup <owner/repo>` | GitHub リポジトリから用語集を学習（音声認識の固有名詞補正） |
 
 ## 技術スタック

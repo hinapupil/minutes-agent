@@ -14,14 +14,21 @@ from uuid import uuid4
 from fastapi import BackgroundTasks, HTTPException, Request
 
 from minutes_agent.config import Settings
-from minutes_agent.discord import DiscordNotifier, verify_discord_signature
+from minutes_agent.discord import (
+    DiscordNotifier,
+    format_ambiguous_action_id,
+    verify_discord_signature,
+)
 from minutes_agent.firestore import FirestoreRepository
 from minutes_agent.github_glossary import REPO_SLUG_PATTERN, fetch_repo_glossary
 from minutes_agent.models import (
+    ACTION_ID_MIN_PREFIX_LENGTH,
+    AmbiguousActionIdError,
     AudioArtifact,
     GenerateMinutesRequest,
     MeetingRecord,
     Participant,
+    short_action_id,
     utc_now,
 )
 from minutes_agent.storage import GcsStorage
@@ -94,11 +101,25 @@ async def handle_interaction(
         if not action_id:
             return _message("id が空です", ephemeral=True)
         workflow = MinutesWorkflow(settings)
-        item = workflow.complete_action(action_id)
+        try:
+            item = workflow.complete_action(action_id)
+        except AmbiguousActionIdError as exc:
+            candidates = [candidate.model_dump(mode="json") for candidate in exc.candidates]
+            return _message(
+                format_ambiguous_action_id(action_id, candidates, has_more=exc.has_more),
+                ephemeral=True,
+            )
         if item is None:
-            return _message(f"`{action_id}` は見つかりませんでした", ephemeral=True)
+            return _message(
+                f"`{action_id}` は見つかりませんでした"
+                f"（ID は先頭{ACTION_ID_MIN_PREFIX_LENGTH}桁以上で指定できます）",
+                ephemeral=True,
+            )
         # 完了はチームへの報告なので公開する（読み取り系の /actions は ephemeral のまま）
-        return _message(f"✅ `{action_id}` {item.title} を完了にしました", ephemeral=False)
+        return _message(
+            f"✅ `{short_action_id(item.action_id)}` {item.title} を完了にしました",
+            ephemeral=False,
+        )
 
     if command_name == "setup":
         repo = str(_option_value(payload, "repo") or "").strip()
@@ -369,7 +390,7 @@ def _format_actions(actions: list[Any]) -> str:
     for item in actions:
         due = item.due_date.date().isoformat() if item.due_date else "期限未設定"
         assignee = item.assignee or "担当者未設定"
-        line = f"- `{item.action_id}` {item.title} / {assignee} / {due}"
+        line = f"- `{short_action_id(item.action_id)}` {item.title} / {assignee} / {due}"
         if total + len(line) + 1 > _ACTIONS_MESSAGE_LIMIT:
             break
         lines.append(line)

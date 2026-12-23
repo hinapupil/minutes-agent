@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
@@ -11,8 +12,10 @@ from minutes_agent.config import Settings
 from minutes_agent.discord import DiscordNotifier
 from minutes_agent.firestore import FirestoreRepository
 from minutes_agent.models import (
+    ACTION_ID_MIN_PREFIX_LENGTH,
     ActionItem,
     ActionStatus,
+    AmbiguousActionIdError,
     GenerateMinutesRequest,
     MeetingRecord,
     MeetingStatus,
@@ -22,6 +25,9 @@ from minutes_agent.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_ACTION_ID_PATTERN = re.compile(r"[0-9a-f]+")
+_MAX_ID_CANDIDATES = 5
 
 
 class QuestionAnswerer(Protocol):
@@ -140,7 +146,23 @@ class MinutesWorkflow:
         return notify_targets
 
     def complete_action(self, action_id: str) -> ActionItem | None:
-        return self._repository.complete_action(action_id)
+        normalized = action_id.strip().lower()
+        if not _ACTION_ID_PATTERN.fullmatch(normalized):
+            return None
+        item = self._repository.complete_action(normalized)
+        if item is not None or len(normalized) < ACTION_ID_MIN_PREFIX_LENGTH:
+            return item
+        matches = self._repository.find_actions_by_id_prefix(
+            normalized, limit=_MAX_ID_CANDIDATES + 1
+        )
+        if len(matches) > 1:
+            raise AmbiguousActionIdError(
+                matches[:_MAX_ID_CANDIDATES],
+                has_more=len(matches) > _MAX_ID_CANDIDATES,
+            )
+        if not matches:
+            return None
+        return self._repository.complete_action(matches[0].action_id)
 
     def list_actions(self, status: ActionStatus | None = None) -> list[ActionItem]:
         statuses: list[ActionStatus] = [status] if status else ["open", "in_progress"]

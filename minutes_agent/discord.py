@@ -7,10 +7,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from minutes_agent.config import Settings
-from minutes_agent.models import ActionItem, MeetingRecord
+from minutes_agent.models import ActionItem, MeetingRecord, short_action_id
 
 DISCORD_CONTENT_LIMIT = 2000
 DISCORD_TRUNCATION_SUFFIX = "..."
+CANDIDATE_TITLE_LIMIT = 80
 
 
 def verify_discord_signature(public_key: str, timestamp: str, signature: str, body: bytes) -> bool:
@@ -23,6 +24,24 @@ def verify_discord_signature(public_key: str, timestamp: str, signature: str, bo
     except (BadSignatureError, ValueError):
         return False
     return True
+
+
+def format_ambiguous_action_id(
+    prefix: str,
+    candidates: list[dict[str, Any]],
+    *,
+    has_more: bool,
+) -> str:
+    lines = [f"`{prefix}` は複数のアクションに一致します。もっと長く指定してください"]
+    for candidate in candidates:
+        title = str(candidate.get("title") or "")
+        if len(title) > CANDIDATE_TITLE_LIMIT:
+            title = f"{title[:CANDIDATE_TITLE_LIMIT]}{DISCORD_TRUNCATION_SUFFIX}"
+        done = "（完了済み）" if candidate.get("status") == "completed" else ""
+        lines.append(f"- `{candidate.get('action_id')}` {title}{done}")
+    if has_more:
+        lines.append("…ほかにも一致するアクションがあります")
+    return "\n".join(lines)
 
 
 @dataclass(slots=True)
@@ -49,7 +68,7 @@ class DiscordNotifier:
         for item in action_items:
             due = item.due_date.date().isoformat() if item.due_date else "期限未設定"
             assignee = item.assignee or "担当者未設定"
-            lines.append(f"- `{item.action_id}` {item.title} / {assignee} / {due}")
+            lines.append(f"- `{short_action_id(item.action_id)}` {item.title} / {assignee} / {due}")
         self._post_json(self.settings.discord_webhook_url, {"content": "\n".join(lines)})
         return True
 
@@ -78,7 +97,8 @@ class DiscordNotifier:
             for item in action_items:
                 assignee = item.assignee or "担当者未設定"
                 due = item.due_date.date().isoformat() if item.due_date else "期限未設定"
-                lines.append(f"- `{item.action_id}` {item.title} / {assignee} / {due}")
+                short_id = short_action_id(item.action_id)
+                lines.append(f"- `{short_id}` {item.title} / {assignee} / {due}")
         return _truncate_discord_content("\n".join(lines))
 
     def _post_json(self, url: str, payload: dict[str, Any]) -> None:
