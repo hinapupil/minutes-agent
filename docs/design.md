@@ -621,6 +621,7 @@ minutes-agent/
 - Docker build → Artifact Registry push (api + bot の2イメージ)
 - `gcloud run deploy` × 2 (minutes-agent-api + minutes-agent-interactions、同一イメージ・route profile で分岐)
 - `gcloud compute instances reset` で GCE Bot 更新
+- Cloud Run のイメージは deploy.yml が管理し、Terraform は作成後の変更を無視する（`ignore_changes`）
 
 ## 12. Hackathon Deliverables
 

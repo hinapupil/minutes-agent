@@ -100,6 +100,10 @@ resource "google_cloud_run_v2_service" "agent" {
     }
   }
 
+  lifecycle {
+    ignore_changes = [template[0].containers[0].image]
+  }
+
   depends_on = [
     google_artifact_registry_repository.containers,
     google_firestore_database.default,
@@ -218,6 +222,10 @@ resource "google_cloud_run_v2_service" "interactions" {
         }
       }
     }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].containers[0].image]
   }
 
   depends_on = [
