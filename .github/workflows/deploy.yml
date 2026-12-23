@@ -1,7 +1,7 @@
 name: Deploy
 
 # GCP プロジェクトを 2026-08-10 に削除したため、push での自動 deploy を止めた（手動実行のみ）。
-# 基盤を復活させるときは、on: に次の push トリガーを戻す（paths はイメージに入るものだけ）。
+# 基盤を復活させるときは、on: に次の push トリガーを戻す。
 #   push:
 #     branches: [main]
 #     paths: ["api/**", "bot/**", "agent/**", "minutes_agent/**", "Dockerfile*",
