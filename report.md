@@ -7,7 +7,7 @@ Draft PR: https://github.com/hinapupil/minutes-agent/pull/89
 
 - #63: Cloud Run 2 サービスに `ignore_changes`（image のみ）を追加した。PR は `Closes #63`。
 - #52: paths フィルタは有効化していない。#83 で push トリガーが止まっており、`paths` は効く場所がない。復活手順のコメントにフィルタを残した。issue は閉じない（`Refs #52`）。
-- マージ、Ready 化、`terraform apply` / `plan`、クラウド資格情報の使用はしていない。
+- マージ、Ready 化、クラウド資格情報の使用はしていない。実環境への `terraform apply` / `plan` もしていない。`terraform test` の中の plan / apply は、手元で mock provider に対して実行したもので、GCP には接続していない。
 
 ## 要判断
 
@@ -18,7 +18,7 @@ main も同じ mypy エラーで失敗している。修正は既存の #88 に�
 - #89 に同じ 1 行を足す: すぐ緑になる。代償: 無関係な変更が混ざる。
 
 ### 2. #52 をどう閉じるか
-- **推奨: 手動実行のみを保ち、基盤を復活させるときに paths も戻す。** 理由: GCP プロジェクトは削除済みで、今は症状が起きない。代償: issue が開いたまま残り、復活時に手で書き戻す。#83 のコミットを単純に revert するとコメントが競合する可能性があり、競合しなくても paths は自動では入らない。
+- **推奨: 手動実行のみを保ち、基盤を復活させるときに paths も戻す。** 理由: GCP プロジェクトは削除済みで、今は症状が起きない。代償: issue が開いたまま残り、復活時に手で書き戻す。この PR がコメントを編集したため、`git revert 270e990` は `deploy.yml` で競合する（試して確認、他のファイルは競合なし）。`on:` は手で書き戻す。
 - 今すぐ push + paths を戻す: issue は閉じられる。代償: 基盤が無いので、対象パスのマージのたびに deploy が失敗する見込み。#83 の判断を覆す。
 - API と Bot のジョブを分け、変更がある側だけ更新する: Bot の無駄な再起動がさらに減る。代償: 変更が大きく、基盤が無いので確認できない。
 
@@ -72,7 +72,7 @@ Success! 2 passed, 0 failed.
 - `actionlint deploy.yml`: 0
 - `ruff`: All checks passed / `pytest`: 58 passed / `unittest`: 58 tests OK
 - `mypy`: 1 件失敗（上の要判断 1）
-- PR の CI（2a4a2b8）: checkov・gitleaks・pip-audit・CodeQL は success、python は failure
+- PR の CI（5c6d6e6）: checkov・gitleaks・pip-audit・CodeQL は success、python は failure
 
 ## 未確認
 
