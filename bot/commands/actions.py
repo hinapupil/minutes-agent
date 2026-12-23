@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import json
+
 import discord
 from discord.ext import commands
 
-from minutes_agent.api_client import AgentApiClient
+from minutes_agent.api_client import AgentApiClient, AgentApiError
 from minutes_agent.config import Settings
+from minutes_agent.discord import format_ambiguous_action_id
+from minutes_agent.models import short_action_id
 
 
 class ActionsCog(commands.Cog):
@@ -36,7 +40,17 @@ class ActionsCog(commands.Cog):
             response = self._client.post("/commands/action-done", {"action_id": id})
             action = response.get("action", {})
             title = action.get("title", id)
-            await ctx.followup.send(f"`{id}` {title} を完了にしました", ephemeral=True)
+            action_id = short_action_id(str(action.get("action_id") or id))
+            await ctx.followup.send(f"`{action_id}` {title} を完了にしました", ephemeral=True)
+        except AgentApiError as exc:
+            if exc.status != 409:
+                await ctx.followup.send(f"完了処理に失敗しました: {exc}", ephemeral=True)
+                return
+            detail = json.loads(exc.body)["detail"]
+            content = format_ambiguous_action_id(
+                id, detail["candidates"], has_more=detail["has_more"]
+            )
+            await ctx.followup.send(content, ephemeral=True)
         except Exception as exc:
             await ctx.followup.send(f"完了処理に失敗しました: {exc}", ephemeral=True)
 
@@ -50,7 +64,7 @@ def _format_actions(actions: object) -> str:
             continue
         due = item.get("due_date") or "期限未設定"
         assignee = item.get("assignee") or "担当者未設定"
-        action_id = item.get("action_id") or "-"
+        action_id = short_action_id(str(item.get("action_id") or "-"))
         title = item.get("title") or "(no title)"
         status = item.get("status") or "-"
         lines.append(f"- `{action_id}` {title} / {status} / {assignee} / {due}")

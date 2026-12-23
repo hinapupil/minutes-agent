@@ -8,7 +8,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from api.interactions import handle_interaction
 from api.tasks import ActionsCommandRequest, AskCommandRequest, CompleteActionRequest
 from minutes_agent.config import Settings, get_settings
-from minutes_agent.models import GenerateMinutesRequest
+from minutes_agent.models import AmbiguousActionIdError, GenerateMinutesRequest
 from minutes_agent.workflow import MinutesWorkflow
 
 app = FastAPI(title="Minutes Agent API", version="0.1.0")
@@ -99,7 +99,19 @@ def action_done_command(
 ) -> dict[str, object]:
     settings = get_settings()
     _verify_internal_request(settings, x_agent_token, authorization, request)
-    item = MinutesWorkflow(settings).complete_action(payload.action_id)
+    try:
+        item = MinutesWorkflow(settings).complete_action(payload.action_id)
+    except AmbiguousActionIdError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "candidates": [
+                    candidate.model_dump(mode="json", include={"action_id", "title", "status"})
+                    for candidate in exc.candidates
+                ],
+                "has_more": exc.has_more,
+            },
+        ) from exc
     if item is None:
         raise HTTPException(status_code=404, detail="action item was not found")
     return {"action": item.model_dump(mode="json")}

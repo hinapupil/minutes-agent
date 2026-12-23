@@ -476,7 +476,7 @@ sequenceDiagram
 | `/minutes` | `file: Attachment` | Cloud Run | zip/音声ファイルから議事録生成（手動フォールバック） |
 | `/ask` | `question: string` | Cloud Run | 過去の議事録に関する質問 |
 | `/actions` | `status?: string` | Cloud Run | アクションアイテム一覧 |
-| `/action-done` | `id: string` | Cloud Run | アクションアイテムを完了にする |
+| `/action-done` | `id: string`（ID の先頭 4 桁以上。一覧は先頭 6 桁を表示し、複数一致は候補を提示） | Cloud Run | アクションアイテムを完了にする |
 | `/setup` | `repo: string` | Cloud Run | GitHub リポジトリ（owner/repo）から用語集を蒸留して学習。議事録生成時の固有名詞補正に使う（ADR-0003） |
 
 ## 8. Tech Stack
